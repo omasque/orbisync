@@ -52,7 +52,7 @@ Built on [Trystero](https://github.com/dmotz/trystero) (MIT) for connections and
 
 ## Support
 
-This is a personal project, shared as it is. There is no promise of support, fixes or updates. Fork it and make it yours.
+This is a personal project, looked after in spare time. It is kept working with Obsidian, and if that ever stops it will be handed on or taken out of the plugin list. New features aren't promised, so fork it and make it yours. It is free, and it comes with no warranty.
 
 ## Licence
 
