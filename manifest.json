@@ -1,1 +1,1 @@
-{ "id": "orbisync", "name": "Orbisync", "version": "0.1.1", "minAppVersion": "1.8.7", "description": "Keep your vault the same on all your devices. One code, no account, no cloud storage.", "author": "Rob Hackney", "authorUrl": "https://robhackney.com", "isDesktopOnly": false }
+{ "id": "orbisync", "name": "Orbisync", "version": "0.1.2", "minAppVersion": "1.8.7", "description": "Keep your vault the same on all your devices. One code, no account, no cloud storage.", "author": "Rob Hackney", "authorUrl": "https://robhackney.com", "isDesktopOnly": false }

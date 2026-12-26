@@ -23,7 +23,9 @@ jobs:
       - run: npm run build
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: dist/main.js
-      - run: gh release create "$GITHUB_REF_NAME" dist/main.js dist/manifest.json --title "$GITHUB_REF_NAME" --generate-notes
+          subject-path: |
+            dist/main.js
+            dist/styles.css
+      - run: gh release create "$GITHUB_REF_NAME" dist/main.js dist/manifest.json dist/styles.css --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
