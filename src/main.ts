@@ -1,8 +1,9 @@
 import { App, Modal, Platform, Plugin, PluginSettingTab, Setting, TFile, debounce, normalizePath } from 'obsidian';
 import { Engine, Entry, Files, Hello, Link, Mode, Want } from './engine';
 import { Idb, Old } from './store';
+import { Orbi } from './orbi';
 
-/** Rule one: stay out of the way. No pop-ups, no icons, no work while Obsidian opens. Everything there is to see is in Settings. */
+/** Rule one: stay out of the way. No pop-ups, no work while Obsidian opens. One small logo in the corner on a computer; everything else is in Settings. */
 interface Conf { code: string; name: string; on: boolean; mode: Mode; skip: string[]; maxMB: number; clash: 'both' | 'newest'; keep: number; seen: Record<string, { name: string; t: number }> }
 const START = 5000, CLASH = / \(conflict \d{4}-\d\d-\d\d \d{4} [^)]*\)(?=\.[^.]*$|$)/;
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -16,6 +17,12 @@ export default class Orbisync extends Plugin {
     this.conf = { code: '', name: Platform.isMobile ? (Platform.isTablet ? 'Tablet' : 'Phone') : Platform.isMacOS ? 'Mac' : Platform.isWin ? 'Windows PC' : 'Computer', on: true, mode: 'both', skip: [], maxMB: 100, clash: 'both', keep: 3, seen: {}, ...this.app.loadLocalStorage('orbisync') };
     this.addSettingTab(new Tab(this.app, this));
     this.addCommand({ id: 'old-versions', name: 'Old versions of this note', checkCallback: c => { const f = this.app.workspace.getActiveFile(); if (!f || !this.db) return false; if (!c) new Olds(this.app, this, f.path).open(); return true; } });
+    if (!Platform.isMobile) {   // phones have no status bar
+      const bar = this.addStatusBarItem(), logo = new Orbi(bar, 15, 'apart'); bar.addClass('mod-clickable'); bar.setAttribute('data-tooltip-position', 'top');
+      this.registerDomEvent(bar, 'click', () => { const s = (this.app as App & { setting?: { open(): void; openTabById(id: string): void } }).setting; s?.open(); s?.openTabById(this.manifest.id); });
+      const show = () => { bar.toggle(!!this.conf.code); bar.setAttribute('aria-label', 'Orbisync: ' + this.status()); this.face(logo); }; show();
+      this.registerInterval(window.setInterval(show, 1000)); this.register(() => logo.remove());
+    }
     this.app.workspace.onLayoutReady(() => { const t = window.setTimeout(() => { this.listen(); void this.start(); }, START); this.register(() => window.clearTimeout(t)); });
   }
   onunload() { void this.stop(); }
@@ -79,15 +86,18 @@ export default class Orbisync extends Plugin {
     const e = this.engine; if (!this.conf.on) return 'Paused'; if (this.state) return this.state; if (!e) return 'Starting'; const n = e.waiting, big = [...e.progress][0];
     return n ? `Receiving ${n} file${n > 1 ? 's' : ''}${big ? `. ${big[0].split('/').pop()}: ${Math.floor(big[1] * 100)}%` : ''}` : this.live.size ? 'Up to date' : 'Waiting for your other devices. They sync when Obsidian is open on both.';
   }
+  /** The same status, as the logo: moving files, whole when up to date, apart while waiting. */
+  face(o: Orbi) { const c = this.conf; if (!c.code || !c.on || this.state.startsWith('Could not')) o.show('apart'); else if (this.state || !this.engine || this.engine.waiting) o.work(); else o.show(this.live.size ? 'whole' : 'apart'); }
   clashes() { return this.app.vault.getFiles().filter(f => CLASH.test(f.path)); }
 }
 
 class Tab extends PluginSettingTab {
-  private timer = 0; private shape = '';
+  private timer = 0; private shape = ''; private logo?: Orbi;
   constructor(app: App, private p: Orbisync) { super(app, p); }
-  hide() { window.clearInterval(this.timer); this.p.redraw = () => { }; }
+  hide() { window.clearInterval(this.timer); this.logo?.remove(); this.p.redraw = () => { }; }
   display() {
-    const { containerEl: el, p } = this, c = p.conf; el.empty(); window.clearInterval(this.timer);
+    const { containerEl: el, p } = this, c = p.conf; el.empty(); window.clearInterval(this.timer); this.logo?.remove();
+    const top = el.createDiv(); top.style.cssText = 'text-align:center;padding:4px 0 12px'; const logo = this.logo = new Orbi(top, 88, 'whole', 'var(--background-modifier-border)'); p.face(logo);
     const row = (n: string, d = '') => new Setting(el).setName(n).setDesc(d), change = debounce(() => void p.again(), 1200, true);
     if (!c.code) {
       row('First device', 'Makes a code and copies it.').addButton(b => b.setButtonText('Make a code').setCta().onClick(() => { c.code = newCode(); void navigator.clipboard.writeText(c.code); void p.again(); this.display(); }));
@@ -96,7 +106,7 @@ class Tab extends PluginSettingTab {
     }
     const st = row('Status', p.status()).addToggle(t => t.setTooltip('Sync').setValue(c.on).onChange(v => { c.on = v; void p.again(); this.display(); }));
     row('Code', 'Paste it into Orbisync on your other devices. Anyone who has it can read this vault.').addButton(b => b.setButtonText('Copy').onClick(() => { void navigator.clipboard.writeText(c.code); b.setButtonText('Copied'); }));
-    const devs = el.createDiv(), draw = () => { st.setDesc(p.status()); const on = new Set([...p.live.values()].map(h => h.dev)), l = Object.entries(c.seen).sort((a, b) => b[1].t - a[1].t), s = JSON.stringify([l.map(x => [x[0], x[1].name]), [...on]]); if (s === this.shape && devs.childElementCount) return; this.shape = s; devs.empty(); for (const [id, x] of l) new Setting(devs).setName(x.name).setDesc(on.has(id) ? 'Connected' : 'Last here ' + new Date(x.t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })).then(s => { if (!on.has(id)) s.addExtraButton(b => b.setIcon('x').setTooltip('Take off this list').onClick(() => { delete c.seen[id]; p.save(); draw(); })); }); };
+    const devs = el.createDiv(), draw = () => { p.face(logo); st.setDesc(p.status()); const on = new Set([...p.live.values()].map(h => h.dev)), l = Object.entries(c.seen).sort((a, b) => b[1].t - a[1].t), s = JSON.stringify([l.map(x => [x[0], x[1].name]), [...on]]); if (s === this.shape && devs.childElementCount) return; this.shape = s; devs.empty(); for (const [id, x] of l) new Setting(devs).setName(x.name).setDesc(on.has(id) ? 'Connected' : 'Last here ' + new Date(x.t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })).then(s => { if (!on.has(id)) s.addExtraButton(b => b.setIcon('x').setTooltip('Take off this list').onClick(() => { delete c.seen[id]; p.save(); draw(); })); }); };
     p.redraw = draw; draw(); this.timer = window.setInterval(draw, 1000);
 
     const clash = p.clashes(); if (clash.length) {

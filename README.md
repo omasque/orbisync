@@ -22,6 +22,7 @@ Don't also sync the same vault with iCloud, Dropbox or Obsidian Sync. Keep a sep
 - Every file written is read back and checked.
 - When two devices change different parts of the same note, both changes are merged. When they change the same part, both versions are kept.
 - Replaced and deleted text is kept as old versions, which you can bring back.
+- On a computer, the logo in the bottom corner shows what is happening: apart while it waits for your other devices, turning while files move, whole when everything matches.
 - A daily check finds damaged files and repairs them from another device.
 
 ## Network use
